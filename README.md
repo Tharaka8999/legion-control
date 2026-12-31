@@ -1,0 +1,119 @@
+# Legion Control
+
+A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac app doesn't recognise this model, so this one talks to the monitor directly.
+
+![The About page, with brightness, contrast, gaming tools and colour modes](docs/about.png)
+
+> Independent project. Not made, supported or endorsed by Lenovo.
+
+## Features
+
+**Picture**
+- Brightness, contrast, gamma and RGB gains
+- Colour modes: Neutral, Warm, Cool, sRGB, DCI-P3 and Custom
+- Game modes, response time and dynamic contrast
+- macOS HDR switch and the monitor's HDR picture modes
+- Input: DisplayPort, HDMI 1 and HDMI 2
+
+**Display**
+- Resolution and refresh rate, with an automatic undo if you don't confirm the change
+- Follows PbP: uses 1720 x 1440 when you turn PbP on from the monitor's menu
+
+**Tools**
+- Desktop Partition: send a window to a zone of the screen
+- Profiles you can save, import, export and schedule
+- Aim point, timer, and CPU and memory overlays
+- Keyboard shortcuts, break reminder and open at login
+
+<details>
+<summary>More screenshots</summary>
+
+![Basic Settings](docs/basic.png)
+![Advanced Settings](docs/advanced.png)
+
+</details>
+
+## Requirements
+
+- Lenovo Legion 34W-2c. Other monitors are ignored.
+- An Apple silicon Mac
+- macOS 15 or later
+- Xcode Command Line Tools to build it (`xcode-select --install`)
+
+It has only been tested on one setup: an M4 Pro MacBook Pro with macOS 27.3, connected over DisplayPort.
+
+## Install
+
+There is no ready-made download yet, so build it from source:
+
+```bash
+git clone https://github.com/Tharaka8999/legion-control.git
+cd legion-control
+./build.sh
+ditto "Legion Control.app" "/Applications/Legion Control.app"
+open "/Applications/Legion Control.app"
+```
+
+## Good to know
+
+**Some controls are locked in HDR.** With HDR on, the monitor ignores brightness, contrast, RGB gains, game mode and dynamic contrast. Turn HDR off to change them.
+
+**Switch PiP/PbP on the monitor, not from the Mac.** The monitor only offers the half-screen size, 1720 x 1440, when PbP is turned on in its own menu. Turning it on by command shows the same picture twice and leaves the wrong sizes on offer, so the app has no button for it.
+
+**PbP needs a second video source.** To split one Mac's screen, leave PbP off and use Desktop Partition or macOS window tiling.
+
+**Desktop Partition needs a broad permission.** macOS 27.3 calls it *System & App Protection Override*, and earlier versions call it *Accessibility* or *Device Control and Data Access*. It would let an app control your Mac and read what you type. Legion Control uses it only to move windows, and everything else works without it. macOS may ask again after each rebuild.
+
+## Known issues
+
+- After turning PbP off, the monitor may offer 2560 x 1440 at most instead of 3440 x 1440. The cause isn't known yet.
+- The monitor can refuse Aspect changes when PbP is off.
+- True Split isn't supported, because its command isn't known.
+- Not tested on real hardware yet: input switching, HDR picture modes, factory reset, window snapping, overlays, shortcuts, the scheduler, the reminder, profile import and export, and open at login.
+
+## Command line
+
+The app's executable also works from a terminal. Quit the app first, because the monitor handles one conversation at a time.
+
+```bash
+APP="/Applications/Legion Control.app/Contents/MacOS/LegionControl"
+"$APP" --status                 # print the current settings
+"$APP" --set brightness 60      # change one setting
+"$APP" --hdr on                 # or off
+"$APP" --snapshot some-folder   # save each page as an image
+"$APP" --selftest               # change settings on the real monitor, check them and put them back
+```
+
+## How it works
+
+The app uses **DDC/CI**, the standard way for a computer to control a monitor over its video cable. macOS has no public API for this on Apple silicon, so it uses Apple's private `IOAVService` functions. The HDR switch uses the private MonitorPanel framework. A macOS update could break either one.
+
+These are the codes this monitor uses. Values are hexadecimal unless noted.
+
+| Code | Setting | Values |
+| --- | --- | --- |
+| `10` | Brightness | 0–100 (decimal) |
+| `12` | Contrast | 0–100 (decimal) |
+| `14` | Colour mode | `1` sRGB, `5` Warm, `6` Neutral, `8` Cool, `B` Custom, `F` DCI-P3 |
+| `16` `18` `1A` | Red, green, blue | 0–100 (decimal), in Custom mode |
+| `60` | Input | `F` DisplayPort, `11` HDMI 1, `12` HDMI 2 |
+| `72` | Gamma | `5000` 1.8, `6400` 2.0, `7800` 2.2, `8C00` 2.4, `A000` 2.6 |
+| `86` | Aspect | `2` Full screen, `5` Original |
+| `A5` | PiP/PbP | `0` Off, `100` PiP, `200` PbP |
+| `E0` | Response time | `0` Off, `3`–`6` Levels 1–4 |
+| `EA` | Dynamic contrast | `0` Off, `1` On |
+| `EF` | HDR picture | `0` Off, `1` Auto, `6` HDR400, `7` Game, `8` Movie, `9` Photo |
+| `F9` | Game mode | `A` Standard, `1` FPS 1, `2` FPS 2, `3` Racing, `4` RTS, `5` Game 1, `6` Game 2 |
+
+The monitor often ignores a command sent within 55 ms of the previous one, so the app waits 100 ms after each change.
+
+| File | Contents |
+| --- | --- |
+| [`Sources/CDDC/ddc.c`](Sources/CDDC/ddc.c) | Reading and writing over DDC/CI |
+| [`Features.swift`](Sources/LegionControl/Features.swift) | Codes and their values |
+| [`MonitorModel.swift`](Sources/LegionControl/MonitorModel.swift) | Monitor state, and checking that changes were applied |
+| [`Tools.swift`](Sources/LegionControl/Tools.swift) | Resolution, window zones, profiles, shortcuts and overlays |
+
+## Contributing
+
+Reports from other Legion 34W-2c owners are welcome, especially about PbP, True Split and the untested features. Please include your Mac model, macOS version, cable type and the output of `--status`.
