@@ -117,3 +117,7 @@ The monitor often ignores a command sent within 55 ms of the previous one, so th
 ## Contributing
 
 Reports from other Legion 34W-2c owners are welcome, especially about PbP, True Split and the untested features. Please include your Mac model, macOS version, cable type and the output of `--status`.
+
+## Licence
+
+[MIT](LICENSE)
