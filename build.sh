@@ -19,6 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
+<key>LSUIElement</key><true/>
 </dict></plist>
 P
 codesign --force --sign - "$APP"

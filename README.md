@@ -24,6 +24,7 @@ A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac ap
 - Profiles you can save, import, export and schedule
 - Aim point, timer, and CPU and memory overlays
 - Keyboard shortcuts, break reminder and open at login
+- Runs from the menu bar, with no Dock icon
 
 <details>
 <summary>More screenshots</summary>
