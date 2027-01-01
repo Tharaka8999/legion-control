@@ -113,6 +113,9 @@ final class MonitorModel: ObservableObject {
         set(code, UInt16(min(100, max(0, Int(v) + step))))
     }
 
+    /// Makes macOS offer 3440x1440 even while the monitor still describes itself as half width.
+    func useFullSize(_ on: Bool) async -> Bool { await bus.useFullSize(on) }
+
     /// The monitor re-announces itself when split picture changes, and macOS then drops HDR.
     /// Put HDR back when returning to a single picture.
     func setPictureSplit(_ value: UInt16) {
@@ -142,7 +145,8 @@ final class MonitorModel: ObservableObject {
             }
             applying = false
             await refresh()
-            if values[.pictureSplit] != value { message = "The monitor didn't accept the PiP/PbP change." }
+            // No answer is not a refusal: the picture may still be changing size, which reads everything again.
+            if let actual = values[.pictureSplit], actual != value { message = "The monitor didn't accept the PiP/PbP change." }
         }
     }
 

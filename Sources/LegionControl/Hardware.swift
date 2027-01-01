@@ -41,6 +41,14 @@ final class DDCBus: @unchecked Sendable {
         }
     }
 
+    func useFullSize(_ on: Bool) async -> Bool {
+        await run {
+            // A new connection, because the old one may have died when the picture changed.
+            guard let s = ddc_open(legionVendor, legionProduct) else { return false }
+            return ddc_use_full_edid(s, on)
+        }
+    }
+
     func write(_ code: VCP, _ value: UInt16) async { await writeRaw(code.rawValue, value) }
 
     fileprivate func writeRaw(_ code: UInt8, _ value: UInt16) async {

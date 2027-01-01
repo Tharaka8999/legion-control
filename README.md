@@ -20,7 +20,8 @@ A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac ap
 - Follows PbP: uses 1720 x 1440 when you turn PbP on from the monitor's menu
 
 **Tools**
-- Desktop Partition: send a window to a zone of the screen
+- Turns PbP off with one click and goes back to 3440 x 1440
+- Desktop Partition: send a window to a zone of the screen, or put two windows side by side
 - Profiles you can save, import, export and schedule
 - Aim point, timer, and CPU and memory overlays
 - Keyboard shortcuts, break reminder and open at login
@@ -59,7 +60,7 @@ open "/Applications/Legion Control.app"
 
 **Some controls are locked in HDR.** With HDR on, the monitor ignores brightness, contrast, RGB gains, game mode and dynamic contrast. Turn HDR off to change them.
 
-**Switch PiP/PbP on the monitor, not from the Mac.** The monitor only offers the half-screen size, 1720 x 1440, when PbP is turned on in its own menu. Turning it on by command shows the same picture twice and leaves the wrong sizes on offer, so the app has no button for it.
+**Turn PiP/PbP on from the monitor, not from the Mac.** The monitor only offers the half-screen size, 1720 x 1440, when PbP is turned on in its own menu. Turning it on by command shows the same picture twice, so the app has no button for it. It does have one for turning it off. The monitor then still describes itself as half width, so the app gives macOS the full-size description instead, through the private `IOAVServiceSetVirtualEDIDMode`. Nothing is written to the monitor, and a restart undoes it.
 
 **PbP needs a second video source.** To split one Mac's screen, leave PbP off and use Desktop Partition or macOS window tiling.
 
@@ -67,7 +68,8 @@ open "/Applications/Legion Control.app"
 
 ## Known issues
 
-- After turning PbP off, the monitor may offer 2560 x 1440 at most instead of 3440 x 1440. The cause isn't known yet.
+- After turning PbP off, the monitor may not offer 3440 x 1440 by itself. Legion Control corrects that while it is running.
+- After that correction, macOS offers HDR only at 165 Hz or lower. Turning PbP on and off in the monitor's own menu may bring back HDR at 240 Hz.
 - The monitor can refuse Aspect changes when PbP is off.
 - True Split isn't supported, because its command isn't known.
 - Not tested on real hardware yet: input switching, HDR picture modes, factory reset, window snapping, overlays, shortcuts, the scheduler, the reminder, profile import and export, and open at login.
