@@ -6,8 +6,6 @@ A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac ap
 
 > Independent project. Not made, supported or endorsed by Lenovo.
 
-This is an unofficial app. It isn't made, supported or approved by Lenovo.
-
 ## Features
 
 **Picture**
