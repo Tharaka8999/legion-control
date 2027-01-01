@@ -10,9 +10,12 @@ struct AdvancedPage: View {
                 partition
                 if let current = model.values[.pictureSplit] {
                     SettingBlock(title: "PiP/PbP", symbol: "pip", detail: "Show a second device, such as a console or another computer, in a small window or side by side. To split one Mac's screen, use Desktop Partition instead.") {
-                        // No buttons: the DDC command shows this Mac twice and leaves the wrong sizes on offer.
+                        // No button to turn it on: the DDC command shows this Mac twice.
                         Text("Now: \(current == 0x200 ? "PbP" : current == 0x100 ? "PiP" : "Off")").font(.system(size: 13, weight: .semibold))
-                        Text("Turn it on or off with the buttons on the monitor. Legion Control then sets the right resolution by itself.")
+                        if current != 0 {
+                            Button("Turn off") { model.setPictureSplit(0) }.buttonStyle(PillButton(primary: true)).disabled(model.applying)
+                        }
+                        Text("Turn it on with the buttons on the monitor. Legion Control then sets the right resolution by itself.")
                             .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                         if let mode = tools.currentMode {
                             Text("Resolution").font(.system(size: 13, weight: .medium))
@@ -57,6 +60,7 @@ struct AdvancedPage: View {
             .padding(4)
             .frame(width: 330, height: 138)
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary, lineWidth: 2))
+            Button("Two windows side by side") { tools.sideBySide() }.buttonStyle(PillButton())
         }
     }
 

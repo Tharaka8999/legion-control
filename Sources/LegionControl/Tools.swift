@@ -282,16 +282,9 @@ final class ToolsModel: ObservableObject {
 
     func snap(toZone index: Int) {
         let zones = saved.partition.zones
-        guard zones.indices.contains(index) else { return }
-        guard AXIsProcessTrusted() else {
-            let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-            message = "Moving windows needs System & App Protection Override (System Settings > Privacy & Security). It's a very broad permission. The Window > Move & Resize menu in most apps does halves without it."
-            return
-        }
+        guard zones.indices.contains(index), mayMoveWindows() else { return }
         let front = NSWorkspace.shared.frontmostApplication
-        guard let app = front?.processIdentifier == getpid() ? lastApp : front, let screen = legionScreen(),
-              let primary = NSScreen.screens.first else { return }
+        guard let app = front?.processIdentifier == getpid() ? lastApp : front else { return }
         var ref: CFTypeRef?
         let element = AXUIElementCreateApplication(app.processIdentifier)
         guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &ref) == .success,
@@ -299,8 +292,64 @@ final class ToolsModel: ObservableObject {
             message = "\(app.localizedName ?? "That app") has no window to move."
             return
         }
-        let window = ref as! AXUIElement
-        let f = screen.visibleFrame, z = zones[index]
+        move(ref as! AXUIElement, to: zones[index])
+        message = nil
+    }
+
+    /// Puts the two front windows on the monitor next to each other, the front one on the left.
+    func sideBySide() {
+        guard mayMoveWindows(), let id = displayID else { return }
+        let screen = CGDisplayBounds(id)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        var found: [AXUIElement] = []
+        for info in list where found.count < 2 { // front to back
+            guard info[kCGWindowLayer as String] as? Int == 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+                  let box = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: box),
+                  screen.contains(CGPoint(x: frame.midX, y: frame.midY)),
+                  let window = Self.window(of: pid, at: frame), !found.contains(where: { CFEqual($0, window) }) else { continue }
+            found.append(window)
+        }
+        guard found.count == 2 else {
+            message = "Open two windows on the monitor first."
+            return
+        }
+        for (window, zone) in zip(found, Partition.halves.zones) { move(window, to: zone) }
+        message = nil
+    }
+
+    private func mayMoveWindows() -> Bool {
+        if AXIsProcessTrusted() { return true }
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        message = "Moving windows needs System & App Protection Override (System Settings > Privacy & Security). It's a very broad permission. The Window > Move & Resize menu in most apps does halves without it."
+        return false
+    }
+
+    /// The ordinary window an app has at this position. Dialogs and palettes are left alone.
+    private static func window(of pid: pid_t, at frame: CGRect) -> AXUIElement? {
+        func value(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+            var ref: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, name as CFString, &ref) == .success ? ref : nil
+        }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1) // a hung app must not freeze this one
+        return (value(app, kAXWindowsAttribute) as? [AXUIElement])?.first { w in
+            guard value(w, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+                  let p = value(w, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
+                  let s = value(w, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID() else { return false }
+            var origin = CGPoint.zero, size = CGSize.zero
+            AXValueGetValue(p as! AXValue, .cgPoint, &origin)
+            AXValueGetValue(s as! AXValue, .cgSize, &size)
+            return abs(origin.x - frame.minX) < 3 && abs(origin.y - frame.minY) < 3
+                && abs(size.width - frame.width) < 3 && abs(size.height - frame.height) < 3
+        }
+    }
+
+    private func move(_ window: AXUIElement, to z: (x: CGFloat, w: CGFloat)) {
+        guard let screen = legionScreen(), let primary = NSScreen.screens.first else { return }
+        let f = screen.visibleFrame
         // Accessibility coordinates start at the top left of the primary screen.
         var origin = CGPoint(x: f.minX + f.width * z.x, y: primary.frame.maxY - f.maxY)
         var size = CGSize(width: f.width * z.w, height: f.height)
@@ -309,7 +358,6 @@ final class ToolsModel: ObservableObject {
             if let v = AXValueCreate(.cgPoint, &origin) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, v) }
             if pass == 0, let v = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, v) }
         }
-        message = nil
     }
 
     // MARK: Shortcuts
@@ -370,7 +418,8 @@ final class ToolsModel: ObservableObject {
     }
 
     // Switching PbP in the monitor's own menu makes it offer 1720x1440 (and take 3440x1440 away).
-    // The DDC command changes the picture but not what is offered, so the exact size may be missing.
+    // The DDC command changes the picture but not what is offered, so the app replaces the monitor's
+    // description with the full-size one when PbP is off, and removes it again when PbP is on.
     private static let exactHalf = CGSize(width: 1720, height: 1440)
     private static let closestHalf = CGSize(width: 1280, height: 1024)
     private static let fullSize = CGSize(width: 3440, height: 1440)
@@ -378,8 +427,11 @@ final class ToolsModel: ObservableObject {
     private var lastSplit: UInt16?
     /// The split mode whose resolution is still being settled.
     private var settling: UInt16?
+    var isSettling: Bool { settling != nil }
     /// The right size was not offered last time; look again when the monitor's list changes.
     private var compromised = false
+    /// Replacing the description didn't help, so don't try again until something changes.
+    private var descriptionFailed = false
     private var splitTask: Task<Void, Never>?
 
     private func fastest(_ size: CGSize) -> CGDisplayMode? {
@@ -413,7 +465,9 @@ final class ToolsModel: ObservableObject {
             lastSplit = value
             compromised = inPbP && currentMode?.width == Int(Self.closestHalf.width)
         }
-        if value == lastSplit, !(compromised && idealMode(value) != nil) {
+        let offered = idealMode(value) != nil
+        if offered || value != lastSplit { descriptionFailed = false }
+        if value == lastSplit, offered ? !compromised : descriptionFailed {
             if !inPbP, let c = currentMode, fastest(Self.fullSize) != nil {
                 let mode = SavedMode(width: c.width, height: c.height, refreshRate: c.refreshRate)
                 if saved.fullMode != mode { saved.fullMode = mode }
@@ -422,10 +476,17 @@ final class ToolsModel: ObservableObject {
         }
         settling = value
         splitTask = Task { [weak self] in
-            var held = 0
-            for _ in 0..<12 {
+            var held = 0, replaced = false
+            for round in 0..<15 {
                 guard let self, !Task.isCancelled else { return }
                 self.loadModes()
+                // Give the monitor a moment to offer the right size by itself first.
+                if round >= 2, !replaced, self.currentMode != nil, self.idealMode(value) == nil {
+                    replaced = true
+                    _ = await self.monitor.useFullSize(!inPbP)
+                    try? await Task.sleep(for: .seconds(2))
+                    continue
+                }
                 if let target = self.idealMode(value) ?? (inPbP ? self.fastest(Self.closestHalf) : nil) {
                     if self.isCurrent(target) {
                         held += 1
@@ -445,10 +506,11 @@ final class ToolsModel: ObservableObject {
             let compromised = self.idealMode(value) == nil
             self.settled()
             self.compromised = compromised
+            self.descriptionFailed = compromised
             if compromised, self.currentMode != nil {
                 self.message = inPbP
                     ? "The monitor isn't offering 1720 x 1440. Turn PbP off and on in the monitor's own menu to get it."
-                    : "The monitor isn't offering 3440 x 1440. Turn PbP on and off in the monitor's own menu to get it back."
+                    : "macOS isn't offering 3440 x 1440. Turn PbP on and off in the monitor's own menu to get it back."
             }
         }
     }

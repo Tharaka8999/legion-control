@@ -21,12 +21,17 @@ struct PanelView: View {
                 }
                 SliderRow(model: model, code: .brightness)
                 SliderRow(model: model, code: .contrast)
+                if let split = model.values[.pictureSplit], split != 0 || model.applying {
+                    Button("Turn split screen off") { model.setPictureSplit(0) }.disabled(model.applying)
+                } else {
+                    Button("Two windows side by side") { tools.sideBySide() }
+                }
                 if !tools.saved.profiles.isEmpty {
                     Menu("Apply profile") {
                         ForEach(tools.saved.profiles) { p in Button(p.name) { Task { await model.apply(p) } } }
                     }
                 }
-                if let message = model.message {
+                if let message = model.message ?? tools.message {
                     Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }

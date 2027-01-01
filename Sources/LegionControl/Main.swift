@@ -54,20 +54,24 @@ enum Main {
         let tools = ToolsModel(monitor: model, persist: false)
         let size = { (tools.currentMode?.width ?? 0, tools.currentMode?.height ?? 0, tools.currentMode?.refreshRate ?? 0) }
         let sizeBefore = size()
-        for mode: UInt16 in [0x200, 0] where args.contains("pbp") { // leaves the monitor offering the wrong sizes, so only on request
+        for mode: UInt16 in [0x200, 0] where args.contains("pbp") { // takes the picture away for a while, so only on request
             model.setPictureSplit(mode)
             while model.applying { try? await Task.sleep(for: .milliseconds(200)) }
-            try? await Task.sleep(for: .seconds(4))
+            let started = Date()
+            try? await Task.sleep(for: .seconds(1))
+            while tools.isSettling { try? await Task.sleep(for: .milliseconds(200)) }
+            print("      settled after \(Int(Date().timeIntervalSince(started))) s at \(size()), \(tools.message ?? "no message")")
             check("picture split is \(mode == 0 ? "off" : "PbP")", model.values[.pictureSplit] == mode)
             tools.loadModes()
             if mode == 0x200 {
                 check("the best half-screen size was chosen by itself in PbP", CGSize(width: size().0, height: size().1) == tools.bestHalfSize)
-                tools.setSize(CGSize(width: 1920, height: 1080))
+                let other = tools.sizes.first { $0 != tools.bestHalfSize } ?? .zero
+                tools.setSize(other)
                 try? await Task.sleep(for: .seconds(3))
                 tools.keepMode()
                 try? await Task.sleep(for: .seconds(7)) // long enough for the automatic choice to interfere
                 tools.loadModes()
-                check("a size picked by hand in PbP stays", size().0 == 1920 && size().1 == 1080)
+                check("a size picked by hand in PbP stays", CGSize(width: size().0, height: size().1) == other)
             } else {
                 check("resolution came back after PbP", size() == sizeBefore)
             }
