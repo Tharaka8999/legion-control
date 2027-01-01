@@ -6,6 +6,8 @@ A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac ap
 
 > Independent project. Not made, supported or endorsed by Lenovo.
 
+This is an unofficial app. It isn't made, supported or approved by Lenovo.
+
 ## Features
 
 **Picture**
@@ -40,13 +42,20 @@ A native macOS app for the **Lenovo Legion 34W-2c** monitor. Lenovo's own Mac ap
 - Lenovo Legion 34W-2c. Other monitors are ignored.
 - An Apple silicon Mac
 - macOS 15 or later
-- Xcode Command Line Tools to build it (`xcode-select --install`)
 
 It has only been tested on one setup: an M4 Pro MacBook Pro with macOS 27.3, connected over DisplayPort.
 
 ## Install
 
-There is no ready-made download yet, so build it from source:
+1. Download the zip from the [latest release](https://github.com/Tharaka8999/legion-control/releases/latest) and open it.
+2. Move **Legion Control** to your Applications folder and open it. macOS will block it, because the app isn't signed with a paid Apple developer account.
+3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to Legion Control. You only need to do this once for each version.
+
+The app then runs from the menu bar.
+
+### Build it yourself
+
+This needs the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/Tharaka8999/legion-control.git
@@ -64,7 +73,7 @@ open "/Applications/Legion Control.app"
 
 **PbP needs a second video source.** To split one Mac's screen, leave PbP off and use Desktop Partition or macOS window tiling.
 
-**Desktop Partition needs a broad permission.** macOS 27.3 calls it *System & App Protection Override*, and earlier versions call it *Accessibility* or *Device Control and Data Access*. It would let an app control your Mac and read what you type. Legion Control uses it only to move windows, and everything else works without it. macOS may ask again after each rebuild.
+**Desktop Partition needs a broad permission.** macOS 27.3 calls it *System & App Protection Override*, and earlier versions call it *Accessibility* or *Device Control and Data Access*. It would let an app control your Mac and read what you type. Legion Control uses it only to move windows, and everything else works without it. macOS may ask again after each update or rebuild.
 
 ## Known issues
 
@@ -72,7 +81,7 @@ open "/Applications/Legion Control.app"
 - After that correction, macOS offers HDR only at 165 Hz or lower. Turning PbP on and off in the monitor's own menu may bring back HDR at 240 Hz.
 - The monitor can refuse Aspect changes when PbP is off.
 - True Split isn't supported, because its command isn't known.
-- Not tested on real hardware yet: input switching, HDR picture modes, factory reset, window snapping, overlays, shortcuts, the scheduler, the reminder, profile import and export, and open at login.
+- Not tested on real hardware yet: input switching, HDR picture modes, factory reset, sending a window to a single zone, overlays, shortcuts, the scheduler, the reminder, profile import and export, and open at login.
 
 ## Command line
 
